@@ -837,6 +837,11 @@
     },
     {
       "problem": "http-server",
+      "file": "2.go",
+      "origin": "upstream"
+    },
+    {
+      "problem": "http-server",
       "file": "2.js",
       "origin": "own"
     },
