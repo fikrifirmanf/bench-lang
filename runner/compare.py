@@ -6,7 +6,14 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
-from .config import load_lang_file, load_source_changes, load_toolchains, select_environment
+from .config import (
+    load_bench_file,
+    load_lang_file,
+    load_own_problems,
+    load_source_changes,
+    load_toolchains,
+    select_environment,
+)
 from .models import ResultRow, Run, SourceChanges, ToolchainFile
 
 THRESHOLD = 0.05
@@ -22,13 +29,16 @@ def changed_toolchains(base_file: Path, head_file: Path) -> list[str]:
 
 
 def program_toolchains(changed_paths: list[str], base_sources: Path | None) -> list[str]:
-    """Ids whose programs, include overlay or sources.json entry are among the changed repository paths.
+    """Ids whose programs, include overlay, sources.json entry, language config (bench/langs/) or problem files
+    (expected outputs and data in bench/programs/<problem>/, or bench/problems.json) are among the changed paths.
 
     `base_sources` is the previous bench/programs/sources.json; without it a changed sources.json selects every
-    toolchain it mentions."""
-    paths = {p for p in changed_paths if p.startswith("bench/programs/")}
+    toolchain it mentions. A changed bench/problems.json selects every toolchain with a program for one of this
+    project's problems."""
+    paths = {p for p in changed_paths if p.startswith(("bench/programs/", "bench/langs/")) or p == "bench/problems.json"}
     if not paths:
         return []
+    own_problems = {p.name for p in load_own_problems()}
     head = load_source_changes()
     base = (
         SourceChanges.model_validate_json(base_sources.read_text())
@@ -43,8 +53,19 @@ def program_toolchains(changed_paths: list[str], base_sources: Path | None) -> l
         if sources_changed and entry_changed:
             ids.append(toolchain.id)
             continue
+        if f"bench/langs/{config}" in paths:
+            ids.append(toolchain.id)
+            continue
         lang_file = load_lang_file(toolchain)
+        solved = {p.name for p in lang_file.problems if p.source}
         programs = {f"bench/programs/{p.name}/{s}" for p in lang_file.problems for s in p.source}
+        problem_files = {
+            f"bench/programs/{p.name}/{f}" for p in load_bench_file().problems if p.name in solved
+            for f in [*p.data, *(u.output for u in p.unittests)]
+        }
+        if ("bench/problems.json" in paths and solved & own_problems) or paths & problem_files:
+            ids.append(toolchain.id)
+            continue
         include = select_environment(lang_file, toolchain).include
         prefix = f"bench/programs/include/{include}/" if include else None
         if paths & programs or (prefix and any(p.startswith(prefix) for p in paths)):

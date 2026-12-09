@@ -6,6 +6,7 @@ import { useId, useState } from "react";
 import type { Leaderboard, Standing } from "@/lib/analysis";
 import { formatRatio } from "@/lib/analysis";
 import { langName } from "@/lib/catalog";
+import { shortCpu } from "@/lib/format";
 
 import { LangIcon } from "./LangIcon";
 
@@ -13,6 +14,8 @@ export interface BoardSet {
   profile: string;
   name: string;
   date: string;
+  /** CPU models behind this profile's results, most common first. */
+  cpus: string[];
   boards: { scope: string; allowMulti: boolean; board: Leaderboard }[];
 }
 
@@ -103,6 +106,12 @@ export function LeaderboardView({ sets, scopes }: Props) {
       <p className="mt-3 font-mono text-[13px] text-ink-soft">
         {set.date} · {board.problems.length} problems · ranked with {board.minCoverage}+ results
       </p>
+      {set.cpus.length > 1 ? (
+        <p className="mt-2 max-w-[760px] text-[15px] text-ink-soft">
+          These results come from {set.cpus.length} CPU models ({set.cpus.map(shortCpu).join(", ")}), because each
+          toolchain runs in its own CI job. Each problem page shows the CPU next to every result.
+        </p>
+      ) : null}
 
       <section id={panelId} role="tabpanel" aria-label="Ranked languages" className="mt-6">
         {board.ranked.length === 0 && !showUnranked ? (

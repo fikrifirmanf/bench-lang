@@ -5,7 +5,7 @@ import { Fragment, useId, useState, useSyncExternalStore } from "react";
 
 import { formatMb, formatMs, formatRatio, isMulti } from "@/lib/analysis";
 import { FLAG_LABELS, langName } from "@/lib/catalog";
-import { codeAnchor } from "@/lib/format";
+import { codeAnchor, cpusIn, shortCpu } from "@/lib/format";
 import type { ResultRow, SourceOrigin, Status } from "@/lib/schema";
 
 import { CodeView } from "./CodeView";
@@ -55,6 +55,8 @@ export function ProblemResults({ problem, datasets, origins }: {
     .filter((r): r is ResultRow & { time_ms: number } => r.status === "ok" && r.time_ms !== null)
     .sort((a, b) => a.time_ms - b.time_ms);
   const unfinished = scoped.filter((r) => r.status !== "ok");
+  // Only worth a column when this table mixes hardware.
+  const showCpu = cpusIn(measured).length > 1;
   const best = measured[0]?.time_ms ?? 1;
   const slowest = measured.at(-1)?.time_ms ?? 1;
   // Results span 1× to 100×+, so bars use a log scale: the fastest gets a stub, the slowest a full bar.
@@ -112,6 +114,7 @@ export function ProblemResults({ problem, datasets, origins }: {
       </div>
       <p className="mt-3 font-mono text-[13px] text-ink-soft">
         {data.name} · {data.date} · {measured.length} results
+        {showCpu ? " · measured on more than one CPU model, see the CPU column" : ""}
       </p>
 
       {measured.length === 0 ? (
@@ -145,6 +148,7 @@ export function ProblemResults({ problem, datasets, origins }: {
                   <th scope="col" className="px-4 py-3.5 text-right font-bold">± stddev</th>
                   <th scope="col" className="px-4 py-3.5 text-right font-bold">Peak mem</th>
                   <th scope="col" className="px-4 py-3.5 font-bold">Compiler</th>
+                  {showCpu ? <th scope="col" className="px-4 py-3.5 font-bold">CPU</th> : null}
                 </tr>
               </thead>
               <tbody>
@@ -206,10 +210,15 @@ export function ProblemResults({ problem, datasets, origins }: {
                         <td className="px-4 py-2 font-mono text-sm text-ink-soft">
                           {r.compiler} {r.version}
                         </td>
+                        {showCpu ? (
+                          <td className="px-4 py-2 font-mono text-sm whitespace-nowrap text-ink-soft">
+                            {r.cpu ? shortCpu(r.cpu) : "not recorded"}
+                          </td>
+                        ) : null}
                       </tr>
                       {open ? (
                         <tr id={`${anchor}-code`}>
-                          <td colSpan={8} className="p-0">
+                          <td colSpan={showCpu ? 9 : 8} className="p-0">
                             {/* Pinned to the visible width, so on a phone the panel does not scroll away with the wide table. */}
                             <div className="sticky left-0 max-w-[calc(100vw-2rem-5px)] sm:max-w-[calc(100vw-3rem-5px)]">
                               <CodeView problem={problem} file={r.code} origin={origin} onClose={() => setToggled(null)} />

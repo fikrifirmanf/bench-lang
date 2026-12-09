@@ -19,6 +19,9 @@ export const ResultRow = z.object({
   sys_ms: z.number().nullable(),
   peak_mem_mb: z.number().nullable(),
   measured_at: z.string(),
+  // The CPU this row's CI job ran on. Rows recorded before per-job tracking have no value.
+  cpu: z.string().nullish(),
+  calib_ms: z.number().nullish(),
 });
 export type ResultRow = z.infer<typeof ResultRow>;
 
@@ -29,6 +32,7 @@ export const Machine = z.object({
   memory_mb: z.number().int(),
   os: z.string(),
   arch: z.string(),
+  calib_ms: z.number().nullish(),
 });
 export type Machine = z.infer<typeof Machine>;
 
