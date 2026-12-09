@@ -10,7 +10,9 @@ pinned to a commit in `bench/upstream.json`. This project adds the runner, the a
 
 ```
 bench/            what to run: toolchains (image + version), machine profiles, the C timer
-bench/programs/   this project's own implementations, for problems upstream has none for
+bench/programs/   this project's own implementations, plus expected outputs and data for its own problems
+bench/problems.json  problems this project designed, merged with upstream's
+bench/langs/      language configs for languages upstream has none for (upstream's YAML format)
 runner/           Python CLI: build, measure, merge, version checks
 data/             published results, read by the website at build time
 web/              Next.js static site (neo-brutal design)
@@ -85,7 +87,9 @@ input once, which is the quick loop for writing a new program.
 ## Programs this project adds
 
 Upstream has no program for many (language, problem) pairs, and some of its programs no longer build or run.
-`bench/programs/` fills those gaps so that every configured language covers all 18 problems:
+`bench/programs/` fills those gaps. Full coverage is the goal, not a condition for shipping: a language is
+published as soon as it builds and passes the problems it has programs for. The site lists the problems a
+language has no program for yet, and the leaderboard ranks a language once it covers 55% of the problems.
 
 - `bench/programs/<problem>/<file>` holds this project's programs. Names never reuse an upstream file name.
 - `bench/programs/sources.json` lists, per upstream config file, the programs to **add** (this project's, or
@@ -96,6 +100,14 @@ Upstream has no program for many (language, problem) pairs, and some of its prog
 Every added program reproduces upstream's expected output, including the MD5 of Python's exact `json.dumps`
 text in json-serde. File names follow upstream's flags: `-ffi` marks a native library (Zig's regex-redux calls
 PCRE2 through C). Where a program replaces a broken upstream one, a comment at its top says what was wrong.
+
+## Adding a problem
+
+Problems this project designs go in `bench/problems.json`, next to upstream's `bench.yaml` (a name in both is an
+error). Each entry has upstream's fields (`unittests`, `tests`, `data`) plus `category` (`cpu`, `memory`,
+`concurrency`, `big-numbers` or `text`), a one-line `summary` and `measures`, which says what the problem tests that
+the others do not. Expected outputs and data files go in `bench/programs/<problem>/`, beside the programs. Add the
+same name and category to `PROBLEMS` in `web/src/lib/catalog.ts`; a test fails when the two disagree.
 
 ## Adding a language
 
@@ -114,7 +126,9 @@ Add one entry to `bench/toolchains.json`:
 }
 ```
 
-- `config` and `compiler` select the upstream YAML file and its environment. Build and run commands come from there.
+- `config` and `compiler` select the language's YAML file and its environment. Build and run commands come from there.
+  The runner reads `bench/langs/<config>` when it exists, and upstream's file of that name otherwise, so a
+  language upstream does not have gets its YAML file in `bench/langs/`.
 - `build`, `run_cmd`, `env`, `setup` (per program) and `image_setup` (once per container) override or extend upstream.
 - `check` tells the version bot where to look: `dockerhub`, `mcr` or `github-tags`. Make `tag_regex` match stable
   releases only. For example, the .NET entry matches `10.0.402` but not the `11.0` tag, which currently points at a
@@ -182,7 +196,7 @@ pages; they appear once a profile has two runs.
 | part | state |
 |------|-------|
 | Runner, timer, statuses (timeout, OOM, wrong output) | tested locally with Docker |
-| Toolchains verified end to end here | all 22, on an Apple M5 (ARM); every language passes all 18 problems |
+| Toolchains verified end to end here | all 22, on an Apple M5 (ARM); every language passes all 18 upstream problems |
 | x86-only programs | upstream's SIMD-intrinsics variants build only on x86; each language also has a portable program |
 | Version checker | tested against live Docker Hub, MCR and GitHub |
 | Website | type-checked, linted, static build of 53 pages, checked at desktop and 390px widths |

@@ -12,10 +12,17 @@ name: bench
 
 on:
   pull_request:
-    paths: ["bench/toolchains.json", "bench/profiles.json", "bench/timer/**", "runner/**"]
+    paths: &bench-paths
+      - "bench/toolchains.json"
+      - "bench/profiles.json"
+      - "bench/problems.json"
+      - "bench/timer/**"
+      - "bench/programs/**"
+      - "bench/langs/**"
+      - "runner/**"
   push:
     branches: [main]
-    paths: ["bench/toolchains.json", "bench/profiles.json", "bench/timer/**", "runner/**"]
+    paths: *bench-paths
   schedule:
     - cron: "0 2 * * 0"
   workflow_dispatch:
@@ -71,7 +78,9 @@ jobs:
             select=(--all)
           else
             git show "$BASE:bench/toolchains.json" > base-toolchains.json 2>/dev/null || : > base-toolchains.json
-            select=(--base base-toolchains.json)
+            git show "$BASE:bench/programs/sources.json" > base-sources.json 2>/dev/null || : > base-sources.json
+            git diff --name-only "$BASE" HEAD > changed-files.txt
+            select=(--base base-toolchains.json --changed-files changed-files.txt --base-sources base-sources.json)
           fi
           ci=$(python -m runner changed "${select[@]}" --profile ci-4vcpu)
           small=$(python -m runner changed "${select[@]}" --profile small-vm)

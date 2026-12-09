@@ -117,6 +117,32 @@ class BenchFile(Loose):
     problems: list[ProblemSpec]
 
 
+# Categories the site groups problems by; web/src/lib/catalog.ts has the same list.
+Category = Literal["cpu", "memory", "concurrency", "big-numbers", "text"]
+
+
+class OwnProblem(ProblemSpec):
+    """A problem this project designed, from bench/problems.json. Its expected outputs and data files live in
+    bench/programs/<name>/ instead of upstream's algorithm/ tree."""
+
+    model_config = ConfigDict(extra="forbid")
+    category: Category
+    summary: str
+    # What the problem stresses that the others do not; shown on the problem page.
+    measures: str
+
+
+class OwnProblemFile(Strict):
+    problems: list[OwnProblem]
+
+    @field_validator("problems")
+    @classmethod
+    def unique_names(cls, value: list[OwnProblem]) -> list[OwnProblem]:
+        names = [p.name for p in value]
+        if len(names) != len(set(names)):
+            raise ValueError("problem names must be unique")
+        return value
+
 
 class LangProblem(Loose):
     name: str

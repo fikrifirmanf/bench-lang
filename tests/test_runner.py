@@ -136,3 +136,114 @@ def test_rows_recorded_before_cpu_tracking_still_load() -> None:
            "code": "1.go", "flags": [], "status": "ok", "time_ms": 1.0, "measured_at": "2026-01-01"}
     assert ResultRow.model_validate(old).cpu is None
 
+
+# This project's own problems and language configs.
+
+import json as _json
+from pathlib import Path
+
+import pytest
+
+from runner import config as cfg
+from runner.models import Toolchain
+
+
+def _own_tree(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, problems: list[dict]) -> None:
+    upstream = tmp_path / "upstream"
+    (upstream / "algorithm" / "nbody").mkdir(parents=True)
+    (upstream / "algorithm" / "nbody" / "1000_out").write_text("upstream nbody\n")
+    (upstream / "bench.yaml").write_text("problems:\n  - name: nbody\n    unittests:\n      - input: 1000\n        output: 1000_out\n")
+    (upstream / "bench_c.yaml").write_text(
+        "lang: c\nsource_rename_to: c.c\nproblems:\n  - name: nbody\n    source: [1.c]\n"
+        "environments:\n  - compiler: gcc\n    build: make\n    out_dir: out\n    run_cmd: app\n"
+    )
+    programs = tmp_path / "programs"
+    (programs / "bf-vm").mkdir(parents=True)
+    (programs / "bf-vm" / "hello_out").write_text("Hello\n")
+    (programs / "sources.json").write_text("{}")
+    own = tmp_path / "problems.json"
+    own.write_text(_json.dumps({"problems": problems}))
+    monkeypatch.setattr(cfg, "UPSTREAM_BENCH", upstream)
+    monkeypatch.setattr(cfg, "PROGRAMS_DIR", programs)
+    monkeypatch.setattr(cfg, "OWN_PROBLEMS_FILE", own)
+    monkeypatch.setattr(cfg, "LANGS_DIR", tmp_path / "langs")
+
+
+BF = {"name": "bf-vm", "category": "cpu", "summary": "s", "measures": "m",
+      "unittests": [{"input": "hello", "output": "hello_out"}], "tests": [{"input": "big"}]}
+
+
+def test_own_problems_follow_upstream_and_read_their_own_files(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _own_tree(tmp_path, monkeypatch, [BF])
+    assert [p.name for p in cfg.load_bench_file().problems] == ["nbody", "bf-vm"]
+    assert cfg.problem_file("bf-vm", "hello_out").read_text() == "Hello\n"
+    assert cfg.problem_file("nbody", "1000_out").read_text() == "upstream nbody\n"
+
+
+def test_own_problem_may_not_reuse_an_upstream_name(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _own_tree(tmp_path, monkeypatch, [{**BF, "name": "nbody"}])
+    with pytest.raises(cfg.ConfigError, match="nbody"):
+        cfg.load_bench_file()
+
+
+def test_problem_file_rejects_paths_outside_the_problem_trees(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _own_tree(tmp_path, monkeypatch, [BF])
+    (tmp_path / "secret").write_text("x")
+    with pytest.raises(cfg.ConfigError, match="escapes"):
+        cfg.problem_file("bf-vm", "../../secret")
+
+
+def test_lang_config_in_bench_langs_replaces_upstreams(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _own_tree(tmp_path, monkeypatch, [BF])
+    toolchain = Toolchain(id="c-gcc", lang="c", config="bench_c.yaml", compiler="gcc", version="1", image="gcc")
+    assert [p.name for p in cfg.load_lang_file(toolchain).problems] == ["nbody"]
+    (tmp_path / "langs").mkdir()
+    (tmp_path / "langs" / "bench_c.yaml").write_text(
+        "lang: c\nsource_rename_to: c.c\nproblems:\n  - name: bf-vm\n    source: [1.c]\n"
+        "environments:\n  - compiler: gcc\n    build: make\n    out_dir: out\n    run_cmd: app\n"
+    )
+    assert [p.name for p in cfg.load_lang_file(toolchain).problems] == ["bf-vm"]
+
+
+def test_lang_config_missing_everywhere_is_a_config_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _own_tree(tmp_path, monkeypatch, [BF])
+    toolchain = Toolchain(id="gleam", lang="gleam", config="bench_gleam.yaml", compiler="gleam", version="1", image="x")
+    with pytest.raises(cfg.ConfigError, match="bench_gleam.yaml"):
+        cfg.load_lang_file(toolchain)
+
+
+def test_planner_selects_toolchains_for_changed_langs_and_problem_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from runner import compare
+
+    _own_tree(tmp_path, monkeypatch, [BF])
+    (tmp_path / "langs").mkdir()
+    (tmp_path / "langs" / "bench_gleam.yaml").write_text(
+        "lang: gleam\nsource_rename_to: main.gleam\nproblems:\n  - name: nbody\n    source: []\n"
+        "environments:\n  - compiler: gleam\n    build: gleam build\n    out_dir: out\n    run_cmd: app\n"
+    )
+    (tmp_path / "upstream" / "bench_c.yaml").write_text(
+        "lang: c\nsource_rename_to: c.c\nproblems:\n  - name: bf-vm\n    source: [1.c]\n"
+        "environments:\n  - compiler: gcc\n    build: make\n    out_dir: out\n    run_cmd: app\n"
+    )
+    toolchains = [
+        Toolchain(id="c-gcc", lang="c", config="bench_c.yaml", compiler="gcc", version="1", image="gcc"),
+        Toolchain(id="gleam", lang="gleam", config="bench_gleam.yaml", compiler="gleam", version="1", image="x"),
+    ]
+    monkeypatch.setattr(compare, "load_toolchains", lambda: toolchains)
+    assert compare.program_toolchains(["bench/langs/bench_gleam.yaml"], None) == ["gleam"]
+    assert compare.program_toolchains(["bench/programs/bf-vm/hello_out"], None) == ["c-gcc"]
+    assert compare.program_toolchains(["bench/problems.json"], None) == ["c-gcc"]
+    assert compare.program_toolchains(["README.md"], None) == []
+
+
+def test_every_own_problem_has_a_matching_site_catalog_entry() -> None:
+    """The site's catalog is bundled for the browser, so it repeats bench/problems.json's names and categories."""
+    import re
+
+    catalog = (cfg.ROOT / "web" / "src" / "lib" / "catalog.ts").read_text()
+    entries = dict(re.findall(r'^\s+"?([a-z0-9-]+)"?: \{ summary: ".*?", category: "([a-z-]+)" \}', catalog, re.M))
+    assert "nbody" in entries  # the pattern still matches the file's format
+    for problem in cfg.load_own_problems():
+        assert entries.get(problem.name) == problem.category, f"{problem.name} is missing from catalog.ts or differs"

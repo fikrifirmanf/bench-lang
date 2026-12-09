@@ -13,7 +13,7 @@ from pathlib import Path
 
 from . import docker
 from .build import builds_dir
-from .config import UPSTREAM_BENCH, WORK_DIR, load_bench_file, write_json
+from .config import WORK_DIR, load_bench_file, problem_file, write_json
 from .machine import describe
 from .models import BuildEntry, BuildManifest, Machine, Profile, ProblemSpec, ResultRow, Run, Status, Toolchain
 from .stats import Sample, outputs_match, parse_flags, summarize
@@ -37,9 +37,7 @@ class Attempt:
 
 def _stage_data(spec: ProblemSpec, out: Path) -> None:
     for name in spec.data:
-        source = (UPSTREAM_BENCH / "algorithm" / spec.name / name).resolve()
-        if not source.is_relative_to(UPSTREAM_BENCH.resolve()):
-            raise ValueError(f"data path escapes upstream tree: {name}")
+        source = problem_file(spec.name, name)
         if source.suffix == ".zip":
             with zipfile.ZipFile(source) as archive:
                 archive.extractall(out)
@@ -87,7 +85,7 @@ def _unit_tests(
     """Runs upstream's small inputs and compares the output; returns the failure, or None when all pass."""
     for unit in spec.unittests:
         attempt = measurer.once(_argv(entry.run_cmd, out, unit.input), workdir, cpus)
-        expected = (UPSTREAM_BENCH / "algorithm" / spec.name / unit.output).read_text()
+        expected = problem_file(spec.name, unit.output).read_text()
         produced = (out / STDOUT_FILE).read_text(errors="replace") if (out / STDOUT_FILE).is_file() else ""
         if attempt.status != "ok" or not outputs_match(produced, expected):
             status: Status = attempt.status if attempt.status != "ok" else "wrong-output"
