@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import subprocess
+import sys
 from pathlib import Path
 
 import yaml
@@ -99,6 +101,23 @@ def problem_file(problem: str, name: str) -> Path:
         if path.is_file():
             return path
     raise ConfigError(f"no file {name} for problem {problem} in bench/programs/ or upstream")
+
+
+def generated_input(problem: OwnProblem, name: str) -> Path:
+    """The input file `name` for a problem with a generator, created on first use and cached under .work/inputs/."""
+    assert problem.generator is not None
+    script = problem_file(problem.name, problem.generator)
+    if "/" in name or name.startswith("."):
+        raise ConfigError(f"generated input name must be a plain file name: {name!r}")
+    target = WORK_DIR / "inputs" / problem.name / name
+    if target.is_file() and target.stat().st_mtime >= script.stat().st_mtime:
+        return target
+    target.parent.mkdir(parents=True, exist_ok=True)
+    partial = target.with_name(target.name + ".partial")
+    # -I: the script runs isolated from the environment and the current directory.
+    subprocess.run([sys.executable, "-I", str(script), name, str(partial)], check=True, timeout=1800)
+    partial.replace(target)
+    return target
 
 
 def lang_config_path(config: str) -> Path:

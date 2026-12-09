@@ -13,9 +13,9 @@ from pathlib import Path
 
 from . import docker
 from .build import builds_dir
-from .config import WORK_DIR, load_bench_file, problem_file, write_json
+from .config import WORK_DIR, generated_input, load_bench_file, problem_file, write_json
 from .machine import describe
-from .models import BuildEntry, BuildManifest, Machine, Profile, ProblemSpec, ResultRow, Run, Status, Toolchain
+from .models import BuildEntry, BuildManifest, Machine, OwnProblem, Profile, ProblemSpec, ResultRow, Run, Status, Toolchain
 from .stats import Sample, outputs_match, parse_flags, summarize
 from .timer import ensure_timer
 from .upstream import current_commit
@@ -36,6 +36,11 @@ class Attempt:
 
 
 def _stage_data(spec: ProblemSpec, out: Path) -> None:
+    if isinstance(spec, OwnProblem) and spec.generator:
+        for name in dict.fromkeys([*(u.input for u in spec.unittests), *(t.input for t in spec.tests)]):
+            target = out / name
+            if not target.is_file():
+                shutil.copyfile(generated_input(spec, name), target)
     for name in spec.data:
         source = problem_file(spec.name, name)
         if source.suffix == ".zip":

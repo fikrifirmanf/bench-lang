@@ -27,6 +27,22 @@
       ],
       "edigits": [
         "2.js"
+      ],
+      "word-freq": [
+        "1.js"
+      ],
+      "dijkstra": [
+        "1.js"
+      ],
+      "bytecode-vm": [
+        "1.js"
+      ],
+      "raytrace": [
+        "1.js"
+      ],
+      "parallel-histogram": [
+        "1.js",
+        "1-m.js"
       ]
     },
     "bench_c.yaml": {
@@ -68,6 +84,22 @@
       ],
       "secp256k1": [
         "1.c"
+      ],
+      "word-freq": [
+        "1.c"
+      ],
+      "dijkstra": [
+        "1.c"
+      ],
+      "bytecode-vm": [
+        "1.c"
+      ],
+      "raytrace": [
+        "1.c"
+      ],
+      "parallel-histogram": [
+        "1.c",
+        "1-m.c"
       ]
     },
     "bench_cpp.yaml": {
@@ -262,6 +294,22 @@
       ],
       "secp256k1": [
         "1.go"
+      ],
+      "word-freq": [
+        "1.go"
+      ],
+      "dijkstra": [
+        "1.go"
+      ],
+      "bytecode-vm": [
+        "1.go"
+      ],
+      "raytrace": [
+        "1.go"
+      ],
+      "parallel-histogram": [
+        "1.go",
+        "1-m.go"
       ]
     },
     "bench_javascript.yaml": {
@@ -285,6 +333,22 @@
       ],
       "http-server": [
         "2.js"
+      ],
+      "word-freq": [
+        "1.js"
+      ],
+      "dijkstra": [
+        "1.js"
+      ],
+      "bytecode-vm": [
+        "1.js"
+      ],
+      "raytrace": [
+        "1.js"
+      ],
+      "parallel-histogram": [
+        "1.js",
+        "1-m.js"
       ]
     },
     "bench_typescript_deno.yaml": {
@@ -316,6 +380,22 @@
       ],
       "mandelbrot": [
         "1.py"
+      ],
+      "word-freq": [
+        "1.py"
+      ],
+      "dijkstra": [
+        "1.py"
+      ],
+      "bytecode-vm": [
+        "1.py"
+      ],
+      "raytrace": [
+        "1.py"
+      ],
+      "parallel-histogram": [
+        "1.py",
+        "1-m.py"
       ]
     },
     "bench_kotlin_jvm.yaml": {
@@ -468,6 +548,24 @@
       ],
       "spectral-norm": [
         "1.pl"
+      ]
+    },
+    "bench_rust.yaml": {
+      "word-freq": [
+        "1.rs"
+      ],
+      "dijkstra": [
+        "1.rs"
+      ],
+      "bytecode-vm": [
+        "1.rs"
+      ],
+      "raytrace": [
+        "1.rs"
+      ],
+      "parallel-histogram": [
+        "1.rs",
+        "1-m.rs"
       ]
     }
   },
