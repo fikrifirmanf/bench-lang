@@ -1,0 +1,61 @@
+{
+  "problems": [
+    {
+      "name": "word-freq",
+      "category": "text",
+      "summary": "Count words in a large UTF-8 text and list the most common.",
+      "measures": "File reading, tokenizing bytes, a hash map with tens of thousands of string keys, and sorting.",
+      "generator": "gen.py",
+      "unittests": [
+        { "input": "wf-2000.txt", "output": "wf-2000_out" },
+        { "input": "wf-50000.txt", "output": "wf-50000_out" }
+      ],
+      "tests": [{ "input": "wf-1000000.txt" }, { "input": "wf-5000000.txt" }]
+    },
+    {
+      "name": "dijkstra",
+      "category": "memory",
+      "summary": "Shortest paths through a large random graph.",
+      "measures": "A priority queue under millions of pushes and pops, and adjacency lists read in random order.",
+      "unittests": [
+        { "input": "1000", "output": "1000_out" },
+        { "input": "30000", "output": "30000_out" }
+      ],
+      "tests": [{ "input": "300000" }, { "input": "1500000" }]
+    },
+    {
+      "name": "bytecode-vm",
+      "category": "cpu",
+      "summary": "Interpret a small register-machine program.",
+      "measures": "The dispatch loop at the heart of every interpreter: decoding, branching and register access.",
+      "data": ["program.vm"],
+      "unittests": [
+        { "input": "100", "output": "100_out" },
+        { "input": "3000", "output": "3000_out" }
+      ],
+      "tests": [{ "input": "500000" }, { "input": "2000000" }]
+    },
+    {
+      "name": "raytrace",
+      "category": "cpu",
+      "summary": "Render spheres with shadows and reflections.",
+      "measures": "Doubles in small value types, recursion, and calls through dynamic dispatch on a mixed list of shapes.",
+      "unittests": [
+        { "input": "16", "output": "16_out" },
+        { "input": "48", "output": "48_out" }
+      ],
+      "tests": [{ "input": "256" }, { "input": "640" }]
+    },
+    {
+      "name": "parallel-histogram",
+      "category": "concurrency",
+      "summary": "Hash integers into a histogram on one core, then on all.",
+      "measures": "How well a runtime spreads pure CPU work over cores: starting workers, splitting work, merging results.",
+      "unittests": [
+        { "input": "1000", "output": "1000_out" },
+        { "input": "100003", "output": "100003_out" }
+      ],
+      "tests": [{ "input": "10000000" }, { "input": "50000000" }]
+    }
+  ]
+}

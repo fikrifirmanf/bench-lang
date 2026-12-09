@@ -83,6 +83,12 @@ const PROBLEMS: Record<string, ProblemInfo> = {
   "regex-redux": { summary: "Regex match and replace over DNA input.", category: "text" },
   secp256k1: { summary: "Elliptic-curve point multiplication.", category: "big-numbers" },
   "spectral-norm": { summary: "Spectral norm of an infinite matrix.", category: "cpu" },
+  // This project's own problems (bench/problems.json); a test checks names and categories match.
+  "bytecode-vm": { summary: "Interpret a small register-machine program.", category: "cpu" },
+  dijkstra: { summary: "Shortest paths through a large random graph.", category: "memory" },
+  "parallel-histogram": { summary: "Hash integers into a histogram on one core, then on all.", category: "concurrency" },
+  raytrace: { summary: "Render spheres with shadows and reflections.", category: "cpu" },
+  "word-freq": { summary: "Count words in a large UTF-8 text and list the most common.", category: "text" },
 };
 
 export function problemInfo(name: string): ProblemInfo {

@@ -130,6 +130,9 @@ class OwnProblem(ProblemSpec):
     summary: str
     # What the problem stresses that the others do not; shown on the problem page.
     measures: str
+    # A Python script in bench/programs/<name>/ that writes one input file: `gen.py <input> <path>`. When set, every
+    # unit-test and test input is a file name the script creates, instead of a file in the repository.
+    generator: str | None = None
 
 
 class OwnProblemFile(Strict):

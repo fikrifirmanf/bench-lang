@@ -3,14 +3,25 @@ from pathlib import Path
 import pytest
 
 from runner.compare import program_toolchains
-from runner.config import PROGRAMS_DIR, UPSTREAM_BENCH, load_source_changes
+from runner.config import PROGRAMS_DIR, UPSTREAM_BENCH, load_own_problems, load_source_changes
 from runner.measure import Attempt, Measurer, _measure_entry
 from runner import sources
 from runner.models import BenchInput, BuildEntry, Machine, ProblemSpec, Profile, ResultRow, Run, Status, Toolchain
 from runner.stats import Sample
 
+def _problem_files() -> set[tuple[str, str]]:
+    """Specs, expected outputs, data and generators of this project's problems: files that are not programs."""
+    files = set()
+    for problem in load_own_problems():
+        names = [*problem.data, *(u.output for u in problem.unittests), "SPEC.md"]
+        files |= {(problem.name, n) for n in [*names, *([problem.generator] if problem.generator else [])]}
+    return files
+
+
 OWN_PROGRAMS = sorted(
-    p for p in PROGRAMS_DIR.glob("*/*") if p.is_file() and p.parent.name != "include" and p.name != "sources.json"
+    p for p in PROGRAMS_DIR.glob("*/*")
+    if p.is_file() and p.parent.name != "include" and p.name != "sources.json"
+    and (p.parent.name, p.name) not in _problem_files()
 )
 
 

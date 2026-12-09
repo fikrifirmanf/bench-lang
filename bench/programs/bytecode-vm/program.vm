@@ -1,0 +1,103 @@
+# Workload for the bytecode-vm problem. Reads N, then:
+#   1. counts primes below 8N with a sieve in VM memory
+#   2. sums and maxes Collatz step counts for 1..N
+#   3. mixes 4N MINSTD values into a 4096-cell table and prints its checksum
+# Every value stays in [0, 2^53).
+
+        arg r0                  # N
+
+# --- 1. sieve below L = 8N --------------------------------------------------
+        mul r1 r0 8             # L
+        alloc r1
+        mov r2 2                # i
+sieve_outer:
+        mul r3 r2 r2
+        jge r3 r1 sieve_count   # stop once i*i >= L
+        ld r4 r2
+        jne r4 0 sieve_next     # i already crossed out
+        mov r5 r3
+sieve_mark:
+        jge r5 r1 sieve_next
+        st r5 1
+        add r5 r5 r2
+        jmp sieve_mark
+sieve_next:
+        add r2 r2 1
+        jmp sieve_outer
+sieve_count:
+        mov r2 2
+        mov r6 0
+count_loop:
+        jge r2 r1 count_done
+        ld r4 r2
+        jne r4 0 count_skip
+        add r6 r6 1
+count_skip:
+        add r2 r2 1
+        jmp count_loop
+count_done:
+        out r6
+
+# --- 2. Collatz steps for 1..N ------------------------------------------------
+        mov r2 1                # i
+        mov r7 0                # total steps
+        mov r8 0                # most steps
+collatz_outer:
+        jlt r0 r2 collatz_done  # stop once N < i
+        mov r3 r2
+        mov r4 0
+collatz_step:
+        jeq r3 1 collatz_end
+        and r5 r3 1
+        jeq r5 0 collatz_even
+        mul r3 r3 3
+        add r3 r3 1
+        jmp collatz_count
+collatz_even:
+        shr r3 r3 1
+collatz_count:
+        add r4 r4 1
+        jmp collatz_step
+collatz_end:
+        add r7 r7 r4
+        jge r8 r4 collatz_next
+        mov r8 r4
+collatz_next:
+        add r2 r2 1
+        jmp collatz_outer
+collatz_done:
+        out r7
+        out r8
+
+# --- 3. mix 4N MINSTD values into a table ------------------------------------
+        alloc 4096
+        mul r1 r0 4             # rounds
+        mov r2 0
+        mov r3 12345            # MINSTD state
+mix_loop:
+        jge r2 r1 mix_sum
+        mul r3 r3 48271
+        mod r3 r3 2147483647
+        and r4 r3 4095          # cell
+        ld r5 r4
+        xor r5 r5 r3
+        shr r6 r3 11
+        add r5 r5 r6
+        and r5 r5 1073741823    # keep below 2^30
+        st r4 r5
+        add r2 r2 1
+        jmp mix_loop
+mix_sum:
+        mov r2 0
+        mov r7 0
+sum_loop:
+        jge r2 4096 sum_done
+        ld r5 r2
+        mul r7 r7 31
+        add r7 r7 r5
+        mod r7 r7 1000000007
+        add r2 r2 1
+        jmp sum_loop
+sum_done:
+        out r7
+        halt

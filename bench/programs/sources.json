@@ -316,6 +316,22 @@
       ],
       "mandelbrot": [
         "1.py"
+      ],
+      "word-freq": [
+        "1.py"
+      ],
+      "dijkstra": [
+        "1.py"
+      ],
+      "bytecode-vm": [
+        "1.py"
+      ],
+      "raytrace": [
+        "1.py"
+      ],
+      "parallel-histogram": [
+        "1.py",
+        "1-m.py"
       ]
     },
     "bench_kotlin_jvm.yaml": {
