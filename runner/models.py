@@ -117,6 +117,7 @@ class BenchFile(Loose):
     problems: list[ProblemSpec]
 
 
+
 class LangProblem(Loose):
     name: str
     source: list[str] = Field(default_factory=list)
@@ -196,6 +197,8 @@ class Machine(Strict):
     memory_mb: int
     os: str
     arch: str
+    # Fastest of seven runs of `timer --calibrate` in this job; None in runs recorded before it existed.
+    calib_ms: float | None = None
 
 
 class ResultRow(Strict):
@@ -214,6 +217,10 @@ class ResultRow(Strict):
     sys_ms: float | None = None
     peak_mem_mb: float | None = None
     measured_at: str
+    # The host this row was measured on. Each toolchain runs in its own CI job, and jobs can land on different
+    # CPUs, so the run-level machine does not describe every row. None in rows recorded before this was added.
+    cpu: str | None = None
+    calib_ms: float | None = None
 
 
 class Run(Strict):

@@ -1,5 +1,5 @@
 from runner.importsite import parse_mb, parse_ms, parse_page
-from runner.merge import fold_latest
+from runner.merge import combine, fold_latest, host_warnings
 from runner.models import BenchInput, LangProblem, Machine, ProblemSpec, ResultRow, Run, VersionCheck
 from runner.stats import Sample, outputs_match, parse_flags, split_compiler, summarize
 from runner.versions import newest
@@ -93,3 +93,46 @@ def test_units() -> None:
     assert parse_ms("1.5s") == 1500
     assert parse_ms("timeout") is None
     assert parse_mb("2.0GB") == 2048
+
+
+def _job(toolchain: str, cpu: str, calib_ms: float | None, started: str = "2026-01-01T00:00:00+00:00") -> Run:
+    machine = Machine(profile="ci-4vcpu", cpu=cpu, cores=4, memory_mb=1, os="linux", arch="amd64", calib_ms=calib_ms)
+    row = _row(toolchain, toolchain, 100).model_copy(update={"cpu": cpu, "calib_ms": calib_ms})
+    return Run(id=toolchain, profile="ci-4vcpu", source="runner", started_at=started,
+               upstream_commit=None, machine=machine, rows=[row])
+
+
+def test_combine_keeps_each_rows_cpu_and_reports_the_common_one() -> None:
+    # The earliest job ran on the odd CPU; the run must still describe the CPU most jobs used.
+    parts = [
+        _job("go", "EPYC 9V45", 300, started="2026-01-01T00:00:00+00:00"),
+        _job("rust", "EPYC 7763", 410, started="2026-01-01T00:01:00+00:00"),
+        _job("zig", "EPYC 7763", 405, started="2026-01-01T00:02:00+00:00"),
+    ]
+    run = combine(parts, "2026-01-01-0000")
+    assert run.machine.cpu == "EPYC 7763"
+    assert {(r.lang, r.cpu) for r in run.rows} == {("go", "EPYC 9V45"), ("rust", "EPYC 7763"), ("zig", "EPYC 7763")}
+
+
+def test_host_warnings_flags_other_cpus_and_calibration_drift() -> None:
+    parts = [
+        _job("go", "EPYC 9V45", 300),
+        _job("rust", "EPYC 7763", 400),
+        _job("zig", "EPYC 7763", 402),
+        _job("nim", "EPYC 7763", 520),
+    ]
+    warnings = host_warnings(parts)
+    assert len(warnings) == 2
+    assert warnings[0].startswith("go ran on EPYC 9V45")
+    assert warnings[1].startswith("nim calibrated +")
+
+
+def test_host_warnings_silent_when_every_job_matches() -> None:
+    assert host_warnings([_job("go", "EPYC 7763", 400), _job("rust", "EPYC 7763", 404)]) == []
+
+
+def test_rows_recorded_before_cpu_tracking_still_load() -> None:
+    old = {"problem": "nbody", "input": "5", "input_index": 0, "lang": "go", "compiler": "go", "version": "1",
+           "code": "1.go", "flags": [], "status": "ok", "time_ms": 1.0, "measured_at": "2026-01-01"}
+    assert ResultRow.model_validate(old).cpu is None
+

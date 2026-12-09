@@ -204,8 +204,11 @@ jobs:
           python -m runner sync-upstream
           for profile in ci-4vcpu small-vm; do
             if ls .work/results/$profile/*.json > /dev/null 2>&1; then
-              echo "## $profile" >> "$GITHUB_STEP_SUMMARY"
-              python -m runner compare --profile $profile >> "$GITHUB_STEP_SUMMARY"
+              {
+                echo "## $profile"
+                python -m runner compare --profile $profile
+                python -m runner hosts --profile $profile
+              } >> "$GITHUB_STEP_SUMMARY"
               python -m runner merge --profile $profile
             fi
           done

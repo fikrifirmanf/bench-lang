@@ -28,7 +28,13 @@ deploy/vm/        setup script for the 2 vCPU / 2 GB benchmark VM
    never counted.
 3. Each input gets warmup runs, then N measured runs (mean and standard deviation). Timeouts, OOM kills, crashes and
    wrong output are recorded as statuses instead of numbers.
-4. `runner merge` writes a dated run to `data/runs/<profile>/` and folds it into `data/latest/<profile>.json`. Only the
+4. Before measuring, each job runs `timer --calibrate`: a fixed workload, timed seven times, fastest kept. The job's
+   CPU model and that time are stored on every result row. CI runs each toolchain in its own job, and GitHub's
+   runners do not all have the same CPU (both AMD EPYC 7763 and 9V45 have shown up), so a run can mix hardware.
+   `runner hosts` lists the CPU and calibration of each job, warns when a toolchain ran on another CPU model or
+   calibrated more than 15% away from the others, and the publish step adds that table to the workflow summary.
+   The site shows a CPU column wherever a table mixes CPU models.
+5. `runner merge` writes a dated run to `data/runs/<profile>/` and folds it into `data/latest/<profile>.json`. Only the
    (language, compiler) pairs that were re-measured are replaced, so a run that only updated Rust leaves every other
    language as it was.
 
