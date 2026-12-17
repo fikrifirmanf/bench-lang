@@ -131,6 +131,22 @@ def cmd_compare(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_hosts(args: argparse.Namespace) -> int:
+    parts = merge_mod.read_parts(results_dir(get_profile(args.profile)))
+    if not parts:
+        print("No results to describe.")
+        return 0
+    print("| toolchain | CPU | calibration |\n|---|---|---:|")
+    for part in sorted(parts, key=lambda r: r.id):
+        calib = f"{part.machine.calib_ms:.0f} ms" if part.machine.calib_ms is not None else "–"
+        print(f"| {part.id} | {part.machine.cpu} | {calib} |")
+    warnings = merge_mod.host_warnings(parts)
+    print()
+    print("\n".join(f"> **Warning:** {w}" for w in warnings) if warnings else "All toolchains ran on the same CPU model.")
+    print()
+    return 0
+
+
 def cmd_index(_args: argparse.Namespace) -> int:
     index = merge_mod.rebuild_index()
     print(f"index: {len(index.runs)} runs")
@@ -193,6 +209,10 @@ def parser() -> argparse.ArgumentParser:
     r = sub.add_parser("compare", help="markdown summary of fresh results against published data")
     r.add_argument("--profile", required=True)
     r.set_defaults(func=cmd_compare)
+
+    h = sub.add_parser("hosts", help="markdown table of the CPU and calibration each toolchain's job ran on")
+    h.add_argument("--profile", required=True)
+    h.set_defaults(func=cmd_hosts)
 
     sub.add_parser("index", help="rebuild data/index.json").set_defaults(func=cmd_index)
     return p
