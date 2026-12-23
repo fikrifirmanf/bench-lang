@@ -11,7 +11,7 @@ const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains-mo
 
 export const metadata: Metadata = {
   title: { default: "bench/lang: programming language benchmarks", template: "%s · bench/lang" },
-  description: "Compare 28 languages, compilers and runtimes on the same machine, in the same run.",
+  description: "Compare languages, compilers and runtimes on the same programs, under the same CPU and memory limits.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

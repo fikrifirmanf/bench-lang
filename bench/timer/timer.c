@@ -2,6 +2,12 @@
  * bench-timer: runs one command and prints its cost as a single JSON line.
  *
  *   timer [--timeout-ms N] [--stdout FILE] [--cpus LIST] -- cmd args...
+ *   timer --calibrate [--cpus LIST]
+ *
+ * --calibrate runs a fixed workload (integer mixing, a dependent walk over
+ * 64 MB, a floating-point loop) seven times and prints the fastest wall time.
+ * Every job runs the same static binary, so two jobs that report clearly
+ * different times ran on different hardware, whatever the CPU name says.
  *
  * Built as a static binary and mounted into every toolchain container, so
  * timings exclude `docker exec` startup. LIST is a cpu list such as "1" or
@@ -56,8 +62,52 @@ static void fail(const char *msg) {
     exit(2);
 }
 
+static double calibrate_once(const unsigned *walk) {
+    double start = now_ms();
+    unsigned long long x = 0x9E3779B97F4A7C15ULL, acc = 0;
+    for (long k = 0; k < 40000000; k++) {
+        x ^= x << 13; x ^= x >> 7; x ^= x << 17;
+        acc += x * 0xBF58476D1CE4E5B9ULL;
+    }
+    size_t at = 0;
+    for (long k = 0; k < 4000000; k++) at = walk[at];
+    volatile double f = 1.0;
+    for (long k = 1; k < 20000000; k++) f = f * 1.0000001 + 1.0 / (double)k;
+    volatile unsigned long long sink = acc + at;
+    (void)sink;
+    return now_ms() - start;
+}
+
+static int calibrate(const char *cpus) {
+    if (cpus) {
+        cpu_set_t set;
+        if (parse_cpus(cpus, &set) != 0) fail("bad cpu list");
+        if (sched_setaffinity(0, sizeof(set), &set) != 0) fail("sched_setaffinity failed");
+    }
+    size_t n = (64u << 20) / sizeof(unsigned);
+    unsigned *walk = malloc(n * sizeof(unsigned));
+    if (!walk) fail("out of memory");
+    /* One random cycle through the array (Sattolo), so the walk misses cache on every step. */
+    for (size_t k = 0; k < n; k++) walk[k] = (unsigned)k;
+    unsigned long long r = 88172645463325252ULL;
+    for (size_t k = n - 1; k > 0; k--) {
+        r ^= r << 13; r ^= r >> 7; r ^= r << 17;
+        size_t j = (size_t)(r % k);
+        unsigned t = walk[k]; walk[k] = walk[j]; walk[j] = t;
+    }
+    double best = 0;
+    for (int round = 0; round < 7; round++) {
+        double ms = calibrate_once(walk);
+        if (round == 0 || ms < best) best = ms;
+    }
+    free(walk);
+    printf("{\"calib_ms\":%.3f}\n", best);
+    return 0;
+}
+
 int main(int argc, char **argv) {
     long timeout_ms = 0;
+    int calibrate_mode = 0;
     const char *stdout_path = NULL;
     const char *cpus = NULL;
     int i = 1;
@@ -66,8 +116,10 @@ int main(int argc, char **argv) {
         if (strcmp(argv[i], "--timeout-ms") == 0 && i + 1 < argc) timeout_ms = atol(argv[++i]);
         else if (strcmp(argv[i], "--stdout") == 0 && i + 1 < argc) stdout_path = argv[++i];
         else if (strcmp(argv[i], "--cpus") == 0 && i + 1 < argc) cpus = argv[++i];
+        else if (strcmp(argv[i], "--calibrate") == 0) calibrate_mode = 1;
         else fail("bad arguments");
     }
+    if (calibrate_mode) return calibrate(cpus);
     if (i >= argc) fail("missing command");
 
     cpu_set_t set;
