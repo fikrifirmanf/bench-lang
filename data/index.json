@@ -3,7 +3,7 @@
     {
       "id": "ci-4vcpu",
       "name": "CI · 4 vCPU / 16 GB",
-      "latest_run": "2026-12-20-0758"
+      "latest_run": "2026-12-27-0843"
     },
     {
       "id": "local",
@@ -17,6 +17,13 @@
     }
   ],
   "runs": [
+    {
+      "id": "2026-12-27-0843",
+      "profile": "ci-4vcpu",
+      "started_at": "2026-12-27T07:58:43+00:00",
+      "source": "runner",
+      "rows": 504
+    },
     {
       "id": "2026-12-20-0758",
       "profile": "ci-4vcpu",
