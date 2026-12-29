@@ -106,7 +106,9 @@ def _measure(tmp_path: Path, attempts: list[Attempt]) -> tuple[FakeMeasurer, str
     (tmp_path / "p" / "1_c" / "out").mkdir(parents=True)
     toolchain = Toolchain(id="c", lang="c", config="c.yaml", compiler="gcc", version="1", image="gcc")
     measurer = FakeMeasurer(profile, attempts)
-    rows = _measure_entry(measurer, entry, ProblemSpec(name="p", tests=[BenchInput(input="5")]), tmp_path, toolchain)
+    machine = Machine(profile="t", cpu="EPYC 7763", cores=4, memory_mb=1, os="linux", arch="amd64", calib_ms=400)
+    rows = _measure_entry(measurer, entry, ProblemSpec(name="p", tests=[BenchInput(input="5")]), tmp_path, toolchain, machine)
+    assert (rows[0].cpu, rows[0].calib_ms) == ("EPYC 7763", 400)
     return measurer, rows[0].status
 
 

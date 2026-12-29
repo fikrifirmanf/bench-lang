@@ -4,7 +4,7 @@ import { LeaderboardView, type BoardSet } from "@/components/LeaderboardView";
 import { leaderboard } from "@/lib/analysis";
 import { CATEGORIES, type Category } from "@/lib/catalog";
 import { getProfiles } from "@/lib/data";
-import { formatDate } from "@/lib/format";
+import { cpusIn, formatDate } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Leaderboard" };
 
@@ -15,6 +15,7 @@ export default function LeaderboardPage() {
     profile: profile.id,
     name: profile.name,
     date: formatDate(profile.run.started_at),
+    cpus: cpusIn(profile.run.rows),
     boards: SCOPES.flatMap((scope) =>
       [false, true].map((allowMulti) => ({
         scope: scope.id,

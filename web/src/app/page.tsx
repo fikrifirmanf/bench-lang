@@ -4,7 +4,7 @@ import { LangIcon } from "@/components/LangIcon";
 import { formatMs, formatRatio, langsIn, leaderboard, winners } from "@/lib/analysis";
 import { CATEGORY_TINT, categoryLabel, langName, problemInfo } from "@/lib/catalog";
 import { getDefaultProfile } from "@/lib/data";
-import { formatDate, latestMeasuredAt } from "@/lib/format";
+import { cpusIn, formatDate, latestMeasuredAt, shortCpu } from "@/lib/format";
 
 const RANK_TINT = ["bg-lemon", "bg-stone", "bg-coral"];
 
@@ -16,6 +16,7 @@ export default function HomePage() {
   const top = board.ranked.slice(0, 5);
   const wins = winners(rows);
   const updated = formatDate(latestMeasuredAt(rows.map((r) => r.measured_at)));
+  const cpus = cpusIn(rows);
 
   return (
     <>
@@ -25,13 +26,13 @@ export default function HomePage() {
             Latest results · {updated}
           </p>
           <h1 className="text-balance text-[clamp(42px,6vw,76px)] leading-none font-bold tracking-[-0.035em]">
-            Same machine. Same run.{" "}
+            Same programs. Same limits.{" "}
             <span className="rounded-[14px] bg-lemon px-2.5 [box-decoration-break:clone]">{langs.length} languages</span>, side
             by side.
           </h1>
           <p className="mt-7 max-w-[600px] text-xl text-ink-soft">
-            Compare languages, compilers and runtimes across {wins.length} problems. Every result in a run comes from one
-            machine, so the numbers are comparable.
+            Compare languages, compilers and runtimes across {wins.length} problems. Every toolchain gets the same CPU and
+            memory limits, and every result records the CPU it ran on.
           </p>
           <div className="mt-9 flex flex-wrap gap-3.5">
             <Link
@@ -81,10 +82,19 @@ export default function HomePage() {
         <Fact value={String(wins.length)} label="problems" tint="bg-mint" />
         <Fact value={rows.length.toLocaleString("en-US")} label="results" tint="bg-coral" />
         <div className="border-ink px-6 py-5">
-          <div className="font-mono text-xl leading-tight font-bold">{run.machine.cpu.replace(/ \d+-Core Processor$/, "")}</div>
-          <div className="mt-1.5 font-semibold">
-            {run.machine.cores} cores · {Math.round(run.machine.memory_mb / 1024)} GB
-          </div>
+          {cpus.length > 1 ? (
+            <>
+              <div className="font-mono text-xl leading-tight font-bold">{cpus.length} CPU models</div>
+              <div className="mt-1.5 font-semibold">{cpus.map(shortCpu).join(" · ")}</div>
+            </>
+          ) : (
+            <>
+              <div className="font-mono text-xl leading-tight font-bold">{shortCpu(cpus[0] ?? run.machine.cpu)}</div>
+              <div className="mt-1.5 font-semibold">
+                {run.machine.cores} cores · {Math.round(run.machine.memory_mb / 1024)} GB
+              </div>
+            </>
+          )}
         </div>
       </section>
 
@@ -149,7 +159,10 @@ export default function HomePage() {
           Before you quote a number
         </h2>
         <ol className="flex flex-[999_1_520px] list-decimal flex-col gap-3 pl-5 text-stone">
-          <li>Every language in a run is measured on the same machine in the same job, so results compare fairly within a run.</li>
+          <li>
+            Each toolchain runs in its own CI job, and CI jobs do not always get the same CPU. Every result records its CPU;
+            when two results came from different CPUs, treat the gap between them as rough.
+          </li>
           <li>
             Implementations differ. Files marked multi-thread, intrinsics or native lib use those techniques. Read the source
             before comparing.

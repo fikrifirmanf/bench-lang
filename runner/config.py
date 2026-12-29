@@ -12,6 +12,8 @@ from .models import (
     Environment,
     LangFile,
     LangProblem,
+    OwnProblem,
+    OwnProblemFile,
     Profile,
     ProfileFile,
     SourceChanges,
@@ -29,6 +31,10 @@ UPSTREAM_BENCH = UPSTREAM_DIR / "bench"
 TOOLCHAINS_FILE = BENCH_DIR / "toolchains.json"
 # This project's own implementations for problems upstream has no program for, laid out like upstream's tree.
 PROGRAMS_DIR = BENCH_DIR / "programs"
+# Problems this project designed, merged with upstream's bench.yaml.
+OWN_PROBLEMS_FILE = BENCH_DIR / "problems.json"
+# Language configs (upstream's bench_<lang>.yaml format) for languages upstream has none for, or replacing upstream's.
+LANGS_DIR = BENCH_DIR / "langs"
 
 
 class ConfigError(Exception):
@@ -68,8 +74,37 @@ def _upstream_yaml(name: str) -> object:
     return yaml.safe_load(path.read_text())
 
 
+def load_own_problems() -> list[OwnProblem]:
+    if not OWN_PROBLEMS_FILE.is_file():
+        return []
+    return OwnProblemFile.model_validate_json(OWN_PROBLEMS_FILE.read_text()).problems
+
+
 def load_bench_file() -> BenchFile:
-    return BenchFile.model_validate(_upstream_yaml("bench.yaml"))
+    """Upstream's problems followed by this project's; a name in both is an error, not an override."""
+    upstream = BenchFile.model_validate(_upstream_yaml("bench.yaml"))
+    own = load_own_problems()
+    clash = {p.name for p in upstream.problems} & {p.name for p in own}
+    if clash:
+        raise ConfigError(f"bench/problems.json reuses upstream problem names: {', '.join(sorted(clash))}")
+    return BenchFile(problems=[*upstream.problems, *own])
+
+
+def problem_file(problem: str, name: str) -> Path:
+    """An expected output or data file: bench/programs/<problem>/ first, then upstream's algorithm tree."""
+    for base in (PROGRAMS_DIR, UPSTREAM_BENCH / "algorithm"):
+        path = (base / problem / name).resolve()
+        if not path.is_relative_to(base.resolve()):
+            raise ConfigError(f"{problem}/{name} escapes {base}")
+        if path.is_file():
+            return path
+    raise ConfigError(f"no file {name} for problem {problem} in bench/programs/ or upstream")
+
+
+def lang_config_path(config: str) -> Path:
+    """bench/langs/<config> when this project has one, otherwise upstream's file of that name."""
+    own = LANGS_DIR / config
+    return own if own.is_file() else UPSTREAM_BENCH / config
 
 
 def load_source_changes() -> SourceChanges:
@@ -77,8 +112,11 @@ def load_source_changes() -> SourceChanges:
 
 
 def load_lang_file(toolchain: Toolchain) -> LangFile:
-    """Upstream's problem list for the language, changed as bench/programs/sources.json says."""
-    lang_file = LangFile.model_validate(_upstream_yaml(toolchain.config))
+    """The language's problem list (bench/langs/ or upstream), changed as bench/programs/sources.json says."""
+    path = lang_config_path(toolchain.config)
+    if not path.is_file():
+        raise ConfigError(f"{toolchain.config} is in neither bench/langs/ nor upstream; run `python -m runner sync-upstream`")
+    lang_file = LangFile.model_validate(yaml.safe_load(path.read_text()))
     changes = load_source_changes()
     problems = {p.name: list(p.source) for p in lang_file.problems}
     for name, sources in changes.add.get(toolchain.config, {}).items():

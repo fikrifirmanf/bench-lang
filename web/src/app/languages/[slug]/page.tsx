@@ -38,6 +38,8 @@ export default async function LanguagePage({ params }: Params) {
   const rankIndex = board.ranked.findIndex((s) => s.lang === slug);
   const standing = [...board.ranked, ...board.provisional].find((s) => s.lang === slug);
   const failed = own.filter((r) => r.status !== "ok").length;
+  // Problems this language has no program for at all, as opposed to programs that failed.
+  const missing = board.problems.filter((p) => !own.some((r) => r.problem === p));
 
   const best: BestTimes = {};
   for (const problem of problemsIn(rows).filter((p) => !UNSCORED.has(p))) {
@@ -130,6 +132,30 @@ export default async function LanguagePage({ params }: Params) {
           </div>
         )}
       </section>
+
+      {missing.length > 0 ? (
+        <section aria-labelledby="missing" className="mt-14">
+          <h2 id="missing" className="text-balance text-3xl font-bold">
+            No program yet
+          </h2>
+          <p className="mt-1 mb-4 max-w-[640px] text-ink-soft">
+            Nobody has written a {langName(slug)} program for {missing.length === 1 ? "this problem" : `these ${missing.length} problems`}{" "}
+            yet, so they do not count toward its score.
+          </p>
+          <ul className="flex flex-wrap gap-2.5">
+            {missing.map((p) => (
+              <li key={p}>
+                <Link
+                  href={`/problems/${p}/`}
+                  className="inline-flex min-h-11 items-center rounded-xl border-2 border-dashed border-ink bg-card px-3.5 font-mono text-sm font-bold hover:bg-paper"
+                >
+                  {p}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       {others.length > 0 ? <LanguageCompare lang={slug} others={others} initial={defaultOther} best={best} /> : null}
 

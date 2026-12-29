@@ -13,9 +13,9 @@ from pathlib import Path
 
 from . import docker
 from .build import builds_dir
-from .config import UPSTREAM_BENCH, WORK_DIR, load_bench_file, write_json
+from .config import WORK_DIR, load_bench_file, problem_file, write_json
 from .machine import describe
-from .models import BuildEntry, BuildManifest, Profile, ProblemSpec, ResultRow, Run, Status, Toolchain
+from .models import BuildEntry, BuildManifest, Machine, Profile, ProblemSpec, ResultRow, Run, Status, Toolchain
 from .stats import Sample, outputs_match, parse_flags, summarize
 from .timer import ensure_timer
 from .upstream import current_commit
@@ -37,9 +37,7 @@ class Attempt:
 
 def _stage_data(spec: ProblemSpec, out: Path) -> None:
     for name in spec.data:
-        source = (UPSTREAM_BENCH / "algorithm" / spec.name / name).resolve()
-        if not source.is_relative_to(UPSTREAM_BENCH.resolve()):
-            raise ValueError(f"data path escapes upstream tree: {name}")
+        source = problem_file(spec.name, name)
         if source.suffix == ".zip":
             with zipfile.ZipFile(source) as archive:
                 archive.extractall(out)
@@ -87,7 +85,7 @@ def _unit_tests(
     """Runs upstream's small inputs and compares the output; returns the failure, or None when all pass."""
     for unit in spec.unittests:
         attempt = measurer.once(_argv(entry.run_cmd, out, unit.input), workdir, cpus)
-        expected = (UPSTREAM_BENCH / "algorithm" / spec.name / unit.output).read_text()
+        expected = problem_file(spec.name, unit.output).read_text()
         produced = (out / STDOUT_FILE).read_text(errors="replace") if (out / STDOUT_FILE).is_file() else ""
         if attempt.status != "ok" or not outputs_match(produced, expected):
             status: Status = attempt.status if attempt.status != "ok" else "wrong-output"
@@ -98,8 +96,18 @@ def _unit_tests(
     return None
 
 
+def calibrate(box: docker.Container, cpus: str) -> float | None:
+    """Times the timer's fixed workload on `cpus`; None when the timer cannot report it."""
+    result = box.exec(["/opt/bench/timer", "--calibrate", "--cpus", cpus], workdir="/", timeout_s=300)
+    try:
+        return float(json.loads(result.stdout.strip().splitlines()[-1])["calib_ms"])
+    except (json.JSONDecodeError, IndexError, KeyError, ValueError):
+        log.warning("calibration gave no report: %s", result.stderr.strip()[-200:])
+        return None
+
+
 def _measure_entry(
-    measurer: Measurer, entry: BuildEntry, spec: ProblemSpec, root: Path, toolchain: Toolchain
+    measurer: Measurer, entry: BuildEntry, spec: ProblemSpec, root: Path, toolchain: Toolchain, machine: Machine
 ) -> list[ResultRow]:
     profile = measurer.profile
     out = root / entry.path / entry.out_dir
@@ -134,6 +142,8 @@ def _measure_entry(
             lang=toolchain.lang,
             compiler=toolchain.compiler,
             version=toolchain.version,
+            cpu=machine.cpu,
+            calib_ms=machine.calib_ms,
             **fields,
         )
 
@@ -233,10 +243,14 @@ def measure(toolchain: Toolchain, profile: Profile, problems: set[str] | None = 
     rows: list[ResultRow] = []
     with _container(toolchain, profile, manifest, root) as box:
         _image_setup(box, toolchain)
+        machine = describe(profile.id, manifest.arch).model_copy(
+            update={"calib_ms": calibrate(box, profile.cpuset_single)}
+        )
+        log.info("measuring on %s (calibration %s ms)", machine.cpu, machine.calib_ms)
         measurer = Measurer(box, profile)
         selected = [e for e in manifest.entries if problems is None or e.problem in problems]
         for entry in selected:
-            rows += _measure_entry(measurer, entry, specs[entry.problem], root, toolchain)
+            rows += _measure_entry(measurer, entry, specs[entry.problem], root, toolchain, machine)
 
     run = Run(
         id=toolchain.id,
@@ -244,7 +258,7 @@ def measure(toolchain: Toolchain, profile: Profile, problems: set[str] | None = 
         source="runner",
         started_at=started.isoformat(timespec="seconds"),
         upstream_commit=current_commit(),
-        machine=describe(profile.id, manifest.arch),
+        machine=machine,
         rows=rows,
     )
     write_json(results_dir(profile) / f"{toolchain.id}.json", run.model_dump())
